@@ -8,6 +8,8 @@ Cross-platform save file editor for the game **Sailwind** (Steam App ID 1764530)
 
 Кроссплатформенный редактор файлов сохранений для игры **Sailwind** (Steam App ID 1764530). Написан на Python с использованием [pygame](https://www.pygame.org/) для нативного интерфейса на Windows и Linux.
 
+![Demo](assets/interface.gif)
+
 ## Features
 
 - **Open `.save` files** via native file picker
@@ -25,6 +27,8 @@ Cross-platform save file editor for the game **Sailwind** (Steam App ID 1764530)
 - **Автобэкап** создаёт `.bak` перед сохранением
 - **Экспорт/импорт JSON** для ручного редактирования или версионирования
 - **Кроссплатформенность** — нативные сборки для Windows и Linux
+
+![Demo](assets/demo.gif)
 
 ## Installation
 
