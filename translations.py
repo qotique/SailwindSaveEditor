@@ -144,3 +144,9 @@ class Strings:
             "English": "Check failed",
             "Русский": "Проверка не удалась",
         }
+
+    class LastVisitedPortTooltip(AbstractString):
+        translations: dict[str, str] = {
+            "English": "Changing this does not move you on load. After loading the save, press \"Recover boat\" in game to teleport to the selected port.",
+            "Русский": "Изменение этого поля не переносит вас при загрузке. После загрузки сохранения нажмите в игре «Recover boat», чтобы переместиться в выбранный порт.",
+        }

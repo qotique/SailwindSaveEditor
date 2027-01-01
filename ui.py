@@ -114,7 +114,10 @@ class _Row(Widget):
 
     def handle_event(self, event, app):
         for child in reversed(self.children):
-            if child.rect.collidepoint(event.pos):
+            rect = child.rect
+            if getattr(child, "tooltip", None) and event.type == pygame.MOUSEMOTION:
+                rect = rect.inflate(44, 6)
+            if rect.collidepoint(event.pos):
                 if child.handle_event(event, app):
                     return True
         return False
@@ -145,7 +148,7 @@ class FieldRow(_Row):
     MAX_LABEL_W = 220
     MIN_FIELD_W = 90
 
-    def __init__(self, label_text, field, badge_text, label_key=False):
+    def __init__(self, label_text, field, badge_text, label_key=False, tooltip=None):
         super().__init__(52)
         self.label = Label(
             pygame.Rect(0, 0, 200, 22),
@@ -153,6 +156,7 @@ class FieldRow(_Row):
             color="PRIMARY" if label_key else "ON_SURFACE",
             bold=label_key,
             fontsize=14,
+            tooltip=tooltip,
         )
         self.field = field
         self.badge = _Badge(pygame.Rect(0, 0, self.MAX_BADGE_W, 24), badge_text)
@@ -526,7 +530,15 @@ class EditorApp(AppBase):
             value=str(snap.get(name, value)),
         )
         self.widgets_cache[name] = field
-        self.scroll.add(FieldRow(name, field, "Int32", label_key=True))
+        self.scroll.add(
+            FieldRow(
+                name,
+                field,
+                "Int32",
+                label_key=True,
+                tooltip=Strings.LastVisitedPortTooltip[self.language],
+            )
+        )
 
     def _build_single_field_row(self, name, val, ptype, is_key, snap):
         init = snap.get(name, val)

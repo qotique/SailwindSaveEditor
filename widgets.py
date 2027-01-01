@@ -248,6 +248,7 @@ class Widget:
         self.rect = pygame.Rect(rect) if rect else pygame.Rect(0, 0, 0, 0)
         self.visible = True
         self.enabled = True
+        self.tooltip = None
 
     def handle_event(self, event, app) -> bool:
         return False
@@ -272,7 +273,7 @@ class Panel(Widget):
 
 class Label(Widget):
     def __init__(self, rect, text="", color=None, fontsize=14, bold=False,
-                 italic=False, align="left", wrap=False):
+                 italic=False, align="left", wrap=False, tooltip=None):
         super().__init__(rect)
         self.text = str(text)
         self.color_name = color
@@ -281,6 +282,14 @@ class Label(Widget):
         self.italic = italic
         self.align = align
         self.wrap = wrap
+        self.tooltip = tooltip
+
+    def handle_event(self, event, app) -> bool:
+        if self.tooltip and event.type == pygame.MOUSEMOTION:
+            hover_rect = self.rect.inflate(44, 6)
+            if hover_rect.collidepoint(event.pos):
+                app.hover_tooltip = (self.tooltip, self.rect.copy())
+        return False
 
     def draw(self, surface, theme, fonts, dt=0.0):
         if not self.visible or not self.text:
@@ -289,6 +298,8 @@ class Label(Widget):
         font = fonts.fm.get_font(self.fontsize, bold=self.bold, italic=self.italic)
         lines = wrap_text(font, self.text, self.rect.w) if self.wrap else [self.text]
         y = self.rect.y
+        last_x_end = self.rect.x
+        last_y = self.rect.y
         for line in lines:
             rendered = font.render(line, theme.aa, color)
             x = self.rect.x
@@ -297,7 +308,20 @@ class Label(Widget):
             elif self.align == "right":
                 x = self.rect.right - rendered.get_width()
             surface.blit(rendered, (x, y))
+            last_x_end = x + rendered.get_width()
+            last_y = y
             y += font.get_height() + 2
+        if self.tooltip:
+            r = max(7, self.fontsize // 2)
+            cx = last_x_end + r + 6
+            cy = last_y + font.get_height() // 2
+            pygame.draw.circle(surface, theme.c("PRIMARY"), (cx, cy), r)
+            if theme.radius == 0:
+                # keep a crisp outline in pixel theme
+                pygame.draw.circle(surface, theme.c("OUTLINE_VARIANT"), (cx, cy), r, width=1)
+            hint_font = fonts.fm.get_font(max(9, r), bold=True)
+            hint = hint_font.render("?", theme.aa, theme.c("ON_PRIMARY"))
+            surface.blit(hint, hint.get_rect(center=(cx, cy)))
 
 
 class Button(Widget):
@@ -1041,6 +1065,7 @@ class AppBase:
         self.active_dropdown = None
         self.dialog = None
         self.focused_field = None
+        self.hover_tooltip = None
         self._work = None
         self.running = True
         self._clipboard_ready = self._init_clipboard()
@@ -1108,6 +1133,7 @@ class AppBase:
     def handle_event(self, event):
         if event.type == pygame.MOUSEMOTION:
             self.mouse_pos = self.to_logical(event.pos)
+            self.hover_tooltip = None
         if self.scale > 1 and hasattr(event, "pos"):
             event = pygame.event.Event(event.type, dict(event.dict, pos=self.to_logical(event.pos)))
         if self.dialog is not None:
@@ -1140,6 +1166,30 @@ class AppBase:
                 return True
         return False
 
+    def _draw_tooltip(self, surface, theme, text, anchor_rect):
+        font = self.fonts.fm.get_font(12)
+        max_w = 320
+        padding = 8
+        lines = wrap_text(font, text, max_w - padding * 2)
+        line_h = font.get_height() + 2
+        w = min(max_w, max((font.size(line)[0] for line in lines), default=0) + padding * 2)
+        h = len(lines) * line_h + padding * 2
+        x = anchor_rect.x
+        y = anchor_rect.bottom + 6
+        sw, sh = surface.get_size()
+        if x + w > sw - 6:
+            x = max(6, sw - w - 6)
+        if y + h > sh - 6:
+            y = max(6, anchor_rect.top - h - 6)
+        rect = pygame.Rect(x, y, w, h)
+        pygame.draw.rect(surface, theme.c("SURFACE_CONTAINER"), rect, border_radius=theme.radius)
+        pygame.draw.rect(surface, theme.c("OUTLINE_VARIANT"), rect, width=1, border_radius=theme.radius)
+        ty = rect.y + padding
+        for line in lines:
+            rendered = font.render(line, theme.aa, theme.c("ON_SURFACE"))
+            surface.blit(rendered, (rect.x + padding, ty))
+            ty += line_h
+
     def render(self, dt):
         theme = self.current_theme()
         scale = getattr(theme, "pixel_scale", 1)
@@ -1164,6 +1214,8 @@ class AppBase:
             self.active_dropdown.draw_menu(target, theme, self.fonts)
         if self.dialog:
             self.dialog.draw(target, theme, self.fonts)
+        if self.hover_tooltip:
+            self._draw_tooltip(target, theme, self.hover_tooltip[0], self.hover_tooltip[1])
         if scale > 1:
             self.screen.blit(pygame.transform.scale(target, self.screen.get_size()), (0, 0))
         pygame.display.flip()
